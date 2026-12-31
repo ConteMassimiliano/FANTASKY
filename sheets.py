@@ -433,6 +433,25 @@ def get_accoppiamenti():
     return pd.DataFrame(records)
 
 
+def get_punteggi_attuali():
+    ws_selezione = worksheet("SELEZIONE")
+    header = ws_selezione.row_values(1)
+    giocatori = header[jump_giocatri:ultimo_giocatore]
+    rng = to_a1_range(
+        ultima_azione + righe_bonus_malus,
+        ultima_azione + righe_bonus_malus + 1,
+        jump_giocatri,
+        ultimo_giocatore,
+    )
+    punteggi = ws_selezione.get(rng)
+    row = punteggi[0] if punteggi else []
+    result = {}
+    for i, g in enumerate(giocatori):
+        val = _parse_num(row[i]) if i < len(row) else 0.0
+        result[g] = int(val) if val.is_integer() else val
+    return result
+
+
 def get_classifica_scontri():
     ws_tot = worksheet("TOTALE_SCONTRI")
     values = ws_tot.get_all_values()
