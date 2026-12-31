@@ -19,8 +19,8 @@ with st.spinner("Caricamento punteggi azioni"):
     # Ordina dal punteggio minore al maggiore
     df = df.sort_values("Punteggio", ascending=True).reset_index(drop=True)
     
-    # Crea testo combinato: punteggio (# selezioni)
-    df["Testo"] = df["Punteggio"].astype(int).astype(str) + " (#" + df["Selezioni"].astype(int).astype(str) + ")"
+    # Crea testo: solo punteggio
+    df["Testo"] = df["Punteggio"].astype(int).astype(str)
 
     fig = px.bar(
         df,
