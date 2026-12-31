@@ -390,6 +390,11 @@ def archivia():
     ws_totale.update_cells(cell_list, value_input_option='USER_ENTERED')
     ##########################################################
 
+    ############################# SCONTRI DIRETTI #############################
+    punteggi_dict = {g: punteggi[0][i] for i, g in enumerate(giocatori) if i < len(punteggi[0])}
+    aggiorna_scontri_diretti(punteggi_dict)
+    ##########################################################################
+
     ############################# RESET SELEZIONI #############################
     cell_list = ws_selezione.range(jump_azione, jump_giocatri - colonne_verifica + 1, ultima_azione , ultimo_giocatore)
 
@@ -409,4 +414,138 @@ def archivia():
     ############################# REFRESH CACHE #############################
     refresh_cache()
     ##########################################################
+
+
+SCARTO_MINIMO = 9
+
+
+def _parse_num(val):
+    if val is None or val == "":
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    return float(str(val).replace(",", "."))
+
+
+def get_accoppiamenti():
+    ws = worksheet("ACCOPPIAMENTI")
+    records = ws.get_all_records()
+    return pd.DataFrame(records)
+
+
+def get_classifica_scontri():
+    ws_tot = worksheet("TOTALE_SCONTRI")
+    values = ws_tot.get_all_values()
+    if len(values) < 3:
+        return pd.DataFrame(columns=["Giocatore", "Punti"])
+
+    header = values[1]
+    tot_col = header.index("TOTALE") if "TOTALE" in header else len(header) - 1
+    rows = []
+    for row in values[2:]:
+        if not row or not row[0]:
+            continue
+        punti = _parse_num(row[tot_col]) if tot_col < len(row) else 0.0
+        rows.append({"Giocatore": row[0], "Punti": int(punti) if punti.is_integer() else punti})
+
+    df = pd.DataFrame(rows)
+    if not df.empty:
+        df = df.sort_values("Punti", ascending=False).reset_index(drop=True)
+        df.index = df.index + 1
+        df.index.name = "Posizione"
+    return df
+
+
+def aggiorna_scontri_diretti(punteggi_dict):
+    ws_acc = worksheet("ACCOPPIAMENTI")
+    ws_tot = worksheet("TOTALE_SCONTRI")
+
+    all_values = ws_acc.get_all_values()
+    if len(all_values) < 2:
+        return
+
+    header = all_values[0]
+    idx_giornata = header.index("Giornata")
+    idx_g1 = header.index("Giocatore 1")
+    idx_g2 = header.index("Giocatore 2")
+    idx_p1 = header.index("Punti 1")
+    idx_p2 = header.index("Punti 2")
+    idx_res = header.index("Risultato")
+    idx_pc1 = header.index("Punti Classifica 1")
+    idx_pc2 = header.index("Punti Classifica 2")
+
+    # Trova la prima giornata con Risultato vuoto
+    target_giornata = None
+    for row in all_values[1:]:
+        if len(row) > idx_giornata and row[idx_giornata]:
+            res_val = row[idx_res] if len(row) > idx_res else ""
+            if str(res_val).strip() == "":
+                target_giornata = str(row[idx_giornata]).strip()
+                break
+
+    if target_giornata is None:
+        return
+
+    player_week_points = {}
+    updates = []
+
+    for r_idx, row in enumerate(all_values[1:], start=2):
+        if len(row) <= idx_giornata or str(row[idx_giornata]).strip() != target_giornata:
+            continue
+
+        g1 = row[idx_g1].strip()
+        g2 = row[idx_g2].strip()
+
+        if g2 == "RIPOSO":
+            p1 = _parse_num(punteggi_dict.get(g1, 0))
+            p2 = 0
+            pc1, pc2 = 3, 0
+            res = "Riposo"
+        elif g1 == "RIPOSO":
+            p1 = 0
+            p2 = _parse_num(punteggi_dict.get(g2, 0))
+            pc1, pc2 = 0, 3
+            res = "Riposo"
+        else:
+            p1 = _parse_num(punteggi_dict.get(g1, 0))
+            p2 = _parse_num(punteggi_dict.get(g2, 0))
+            if abs(p1 - p2) < SCARTO_MINIMO:
+                pc1, pc2 = 1, 1
+                res = "Pareggio"
+            elif p1 > p2:
+                pc1, pc2 = 3, 0
+                res = f"Vittoria {g1}"
+            else:
+                pc1, pc2 = 0, 3
+                res = f"Vittoria {g2}"
+
+        if g1 != "RIPOSO":
+            player_week_points[g1] = pc1
+        if g2 != "RIPOSO":
+            player_week_points[g2] = pc2
+
+        updates.append({
+            "range": f"{rowcol_to_a1(r_idx, idx_p1 + 1)}:{rowcol_to_a1(r_idx, idx_pc2 + 1)}",
+            "values": [[p1, p2, res, pc1, pc2]],
+        })
+
+    if updates:
+        ws_acc.batch_update(updates, value_input_option="USER_ENTERED")
+
+    # Aggiorna TOTALE_SCONTRI
+    tot_values = ws_tot.get_all_values()
+    if len(tot_values) >= 3:
+        tot_header = tot_values[1]
+        if target_giornata in tot_header:
+            col_idx = tot_header.index(target_giornata) + 1
+            tot_updates = []
+            for r_idx, row in enumerate(tot_values[2:], start=3):
+                if row and row[0] in player_week_points:
+                    tot_updates.append({
+                        "range": rowcol_to_a1(r_idx, col_idx),
+                        "values": [[player_week_points[row[0]]]],
+                    })
+            if tot_updates:
+                ws_tot.batch_update(tot_updates, value_input_option="USER_ENTERED")
+
 
