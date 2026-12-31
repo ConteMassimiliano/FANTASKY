@@ -20,7 +20,7 @@ def popup_salva_pronostici():
                 
                 with st.spinner("Reindirizzamento a classifica..."):
                     time.sleep(1)
-                    st.switch_page("pages/3_Classifica.py")
+                    st.switch_page("pages/3_Classifica_fantapunti.py")
             else:
                 st.error("Password errata.")
 
