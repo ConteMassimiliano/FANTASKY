@@ -136,7 +136,7 @@ def get_azioni_results():
             'Verificato lunedì':r['BIG lunedì'],
             'Verificato mercoledì':r['BIG mercoledì'],
             'Verificato bonus/malus':r['SPECIALE CONCERTI']
-        } for r in all_records if r['CODICE'] != ''])
+        } for r in all_records if r['CODICE'] not in ('', 'B', 'M')])
 
 
 
@@ -357,7 +357,7 @@ def archivia():
     data = ws_selezione.get(rng)
 
     df = pd.DataFrame(data[1:], columns=data[0])
-    df = df.loc[df['CODICE'] != '']
+    df = df.loc[~df['CODICE'].isin(['', 'B', 'M'])]
 
     df_long = []
 
