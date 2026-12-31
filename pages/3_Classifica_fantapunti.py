@@ -33,7 +33,7 @@ with st.spinner("Caricamento classifica"):
     )
 
     fig.update_layout(
-        title="🏆 Classifica",
+        title="🏆 Classifica Fantapunti",
         template="plotly_white",
         showlegend=False,
         height=max(400, len(df) * 40),
