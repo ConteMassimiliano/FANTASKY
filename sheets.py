@@ -266,46 +266,33 @@ def salva_pronostici():
     ws_pronostici.update(values=data, range_name=rng, value_input_option='USER_ENTERED')
 
 def get_punteggi_azioni():
-    ws_parametri = worksheet("PARAMETRI_PUNTEGGIO")
-    ws_selezione = worksheet("SELEZIONE")
-    
-    # Legge i dati dal foglio PARAMETRI_PUNTEGGIO
-    data = ws_parametri.get_all_values()
-    if len(data) < 5:
-        return pd.DataFrame()
-    
-    # Salta le prime 4 righe (metadata) e usa la riga 5 come header
-    header_row = 4  # riga 5 (0-indexed)
-    df_parametri = pd.DataFrame(data[header_row+1:], columns=data[header_row])
-    
-    # Legge le azioni dal foglio SELEZIONE per il mapping codice -> nome
     values = _get_sheet_values()
+    if len(values) < 2:
+        return pd.DataFrame(columns=["Azione", "Punteggio", "Selezioni"])
+
     header = values[0]
+    giocatori = header[jump_giocatri:ultimo_giocatore]
     records = [
         dict(zip(header, row))
         for row in values[1:]
         if len(row) > 0
     ]
-    
-    # Crea mapping codice -> nome azione
-    codice_to_nome = {r['CODICE']: r['AZIONE'] for r in records if r.get('CODICE')}
-    
-    # Filtra solo i codici presenti in PARAMETRI_PUNTEGGIO
-    df_parametri = df_parametri[df_parametri['Codice azione'].isin(codice_to_nome.keys())]
-    
-    # Aggiunge il nome dell'azione
-    df_parametri['Azione'] = df_parametri['Codice azione'].map(codice_to_nome)
-    
-    # Rinomina le colonne per il grafico
-    df_result = df_parametri.rename(columns={
-        'N. selezioni': 'Selezioni',
-        'Punteggio': 'Punteggio'
-    })
-    
-    # Seleziona solo le colonne necessarie
-    df_result = df_result[['Azione', 'Punteggio', 'Selezioni']]
-    
-    return df_result
+
+    rows = []
+    for r in records:
+        codice = r.get("CODICE", "")
+        if codice in ("", "B", "M"):
+            continue
+        azione = r.get("AZIONE", "")
+        punteggio = _parse_num(r.get("PNT", 0))
+        selezioni = sum(1 for g in giocatori if r.get(g) == "SI")
+        rows.append({
+            "Azione": azione,
+            "Punteggio": punteggio,
+            "Selezioni": selezioni,
+        })
+
+    return pd.DataFrame(rows)
 
 def refresh_cache():
     global _CACHE
@@ -431,6 +418,25 @@ def get_accoppiamenti():
     ws = worksheet("ACCOPPIAMENTI")
     records = ws.get_all_records()
     return pd.DataFrame(records)
+
+
+def get_punteggi_attuali():
+    ws_selezione = worksheet("SELEZIONE")
+    header = ws_selezione.row_values(1)
+    giocatori = header[jump_giocatri:ultimo_giocatore]
+    rng = to_a1_range(
+        ultima_azione + righe_bonus_malus,
+        ultima_azione + righe_bonus_malus + 1,
+        jump_giocatri,
+        ultimo_giocatore,
+    )
+    punteggi = ws_selezione.get(rng)
+    row = punteggi[0] if punteggi else []
+    result = {}
+    for i, g in enumerate(giocatori):
+        val = _parse_num(row[i]) if i < len(row) else 0.0
+        result[g] = int(val) if val.is_integer() else val
+    return result
 
 
 def get_classifica_scontri():

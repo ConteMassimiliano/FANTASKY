@@ -15,13 +15,6 @@ with st.spinner("Caricamento punteggi azioni"):
     # Converti Punteggio in numerico
     df["Punteggio"] = pd.to_numeric(df["Punteggio"], errors="coerce")
     df["Selezioni"] = pd.to_numeric(df["Selezioni"], errors="coerce")
-    
-    # Nascondi elementi non selezionati (N = 0)
-    df = df[df["Selezioni"] > 0]
-    
-    if len(df) == 0:
-        st.warning("Nessuna azione selezionata")
-        st.stop()
 
     # Ordina dal punteggio minore al maggiore
     df = df.sort_values("Punteggio", ascending=True).reset_index(drop=True)
